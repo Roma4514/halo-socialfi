@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Halo — Social-Fi on Canopy</title>
+<style>
+  :root { --bg:#0b0d17; --card:#161a2b; --accent:#7c5cff; --accent2:#21d4fd; --text:#e8eaf2; --muted:#8b90a7; --good:#27c498; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:'Segoe UI',system-ui,sans-serif; background:radial-gradient(1200px 600px at 70% -10%, #1c2140 0%, var(--bg) 55%); color:var(--text); min-height:100vh; }
+  header { padding:22px 32px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #232842; }
+  .brand { display:flex; align-items:center; gap:12px; font-size:22px; font-weight:700; letter-spacing:.5px; }
+  .halo { width:26px; height:26px; border-radius:50%; border:3px solid var(--accent); box-shadow:0 0 16px var(--accent),inset 0 0 8px var(--accent2); }
+  .me { text-align:right; font-size:13px; color:var(--muted); line-height:1.5; }
+  .me b { color:var(--text); }
+  main { max-width:1000px; margin:0 auto; padding:28px 24px 60px; }
+  h2 { font-size:15px; text-transform:uppercase; letter-spacing:1.5px; color:var(--muted); margin:30px 0 14px; }
+  .bar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; background:var(--card); border:1px solid #232842; border-radius:14px; padding:14px 18px; }
+  .bar label { font-size:13px; color:var(--muted); }
+  input { background:#0e1120; border:1px solid #2a2f4a; color:var(--text); border-radius:9px; padding:9px 12px; font-size:14px; outline:none; }
+  input:focus { border-color:var(--accent); }
+  button { cursor:pointer; border:none; border-radius:9px; padding:9px 16px; font-size:14px; font-weight:600; color:#fff; background:linear-gradient(135deg,var(--accent),var(--accent2)); transition:transform .08s ease,opacity .2s; }
+  button:hover { transform:translateY(-1px); }
+  button.danger { background:linear-gradient(135deg,#ff6b6b,#ff3d81); }
+  .grid { display:grid; gap:14px; }
+  .card { background:var(--card); border:1px solid #232842; border-radius:16px; padding:18px 20px; display:flex; align-items:center; gap:16px; }
+  .rank { font-size:22px; font-weight:800; color:var(--accent); width:38px; text-align:center; }
+  .pinfo { flex:1; }
+  .pinfo .h { font-size:17px; font-weight:700; }
+  .pinfo .bio { font-size:13px; color:var(--muted); margin-top:2px; }
+  .pinfo .addr { font-size:11px; color:#5c6280; margin-top:4px; font-family:monospace; }
+  .conv { text-align:right; margin-right:8px; }
+  .conv .v { font-size:20px; font-weight:800; color:var(--good); }
+  .conv .l { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; }
+  .row { display:flex; align-items:center; justify-content:space-between; background:var(--card); border:1px solid #232842; border-radius:12px; padding:12px 16px; }
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#1b2138; border:1px solid #2a3050; color:var(--text); padding:12px 20px; border-radius:10px; font-size:13px; box-shadow:0 8px 30px rgba(0,0,0,.4); opacity:0; transition:opacity .3s; pointer-events:none; }
+  .toast.show { opacity:1; }
+  .muted { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="halo"></span> Halo <span style="font-weight:400;font-size:14px;color:var(--muted)">· Social-Fi on Canopy</span></div>
+  <div class="me" id="me">loading…</div>
+</header>
+<main>
+  <h2>Stake your conviction</h2>
+  <div class="bar">
+    <label>Backing amount</label>
+    <input id="amount" type="number" value="50000" style="width:130px" />
+    <span class="muted">+ fee 10000 · back profiles you believe in — their conviction score rises</span>
+  </div>
+
+  <h2>Conviction leaderboard</h2>
+  <div class="grid" id="profiles"></div>
+
+  <h2>Your active backings</h2>
+  <div class="grid" id="backings"></div>
+
+  <h2>Register a new profile</h2>
+  <div class="bar">
+    <input id="rhandle" placeholder="handle" style="width:140px" />
+    <input id="rbio" placeholder="bio (optional)" style="flex:1;min-width:160px" />
+    <button onclick="doRegister()">Register</button>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const API = ''
+let ME = ''
+
+function toast(msg) {
+  const t = document.getElementById('toast')
+  t.textContent = msg
+  t.classList.add('show')
+  setTimeout(function(){ t.classList.remove('show') }, 3500)
+}
+
+async function jget(p) {
+  const r = await fetch(API + p)
+  return await r.json()
+}
+async function jpost(p, body) {
+  const r = await fetch(API + p, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) })
+  return await r.json()
+}
+
+function short(a) {
+  if (!a) return ''
+  return a.slice(0,6) + '…' + a.slice(-4)
+}
+
+async function loadAll() {
+  const me = await jget('/api/me')
+  ME = me.address
+  let bal = null
+  try { bal = await jget('/api/balance') } catch (e) { bal = null }
+  const amt = (bal && bal.amount !== undefined) ? bal.amount : '—'
+  document.getElementById('me').innerHTML = 'You: <b>alice</b><br>' + short(ME) + ' · balance <b>' + amt + '</b>'
+
+  const pr = await jget('/api/profiles')
+  const list = (pr.profiles || []).slice().sort(function(a,b){ return (b.totalBacking||0) - (a.totalBacking||0) })
+  const pdiv = document.getElementById('profiles')
+  pdiv.innerHTML = ''
+  list.forEach(function(p, i){
+    const isMe = p.address === ME
+    const card = document.createElement('div')
+    card.className = 'card'
+    card.innerHTML =
+      '<div class="rank">#' + (i+1) + '</div>' +
+      '<div class="pinfo"><div class="h">@' + p.handle + (isMe ? ' <span class="muted">(you)</span>' : '') + '</div>' +
+      '<div class="bio">' + (p.bio || '') + '</div>' +
+      '<div class="addr">' + p.address + '</div></div>' +
+      '<div class="conv"><div class="v">' + (p.totalBacking || 0) + '</div><div class="l">conviction</div></div>'
+    const btn = document.createElement('button')
+    btn.textContent = 'Back +'
+    btn.onclick = function(){ doBack(p.address) }
+    card.appendChild(btn)
+    pdiv.appendChild(card)
+  })
+
+  const bk = await jget('/api/backings')
+  const backings = bk.backings || []
+  const bdiv = document.getElementById('backings')
+  bdiv.innerHTML = ''
+  if (backings.length === 0) {
+    bdiv.innerHTML = '<div class="muted">No active backings yet — back a profile above.</div>'
+  }
+  backings.forEach(function(b){
+    const row = document.createElement('div')
+    row.className = 'row'
+    row.innerHTML = '<div>Backing #' + b.id + ' to ' + short(b.target) + ' · amount <b>' + b.amount + '</b> · since height ' + b.startHeight + '</div>'
+    const btn = document.createElement('button')
+    btn.className = 'danger'
+    btn.textContent = 'Unback x'
+    btn.onclick = function(){ doUnback(b.id) }
+    row.appendChild(btn)
+    bdiv.appendChild(row)
+  })
+}
+
+async function doBack(addr) {
+  const amount = Number(document.getElementById('amount').value || 0)
+  toast('Submitting backing…')
+  const r = await jpost('/api/back', { to: addr, amount: amount })
+  toast(r.ok ? 'Backed! Waiting for block…' : ('Error: ' + r.output))
+  setTimeout(loadAll, 12000)
+}
+
+async function doUnback(id) {
+  toast('Submitting unback…')
+  const r = await jpost('/api/unback', { backingId: id })
+  toast(r.ok ? 'Unbacked! Waiting for block…' : ('Error: ' + r.output))
+  setTimeout(loadAll, 12000)
+}
+
+async function doRegister() {
+  const handle = document.getElementById('rhandle').value
+  const bio = document.getElementById('rbio').value
+  if (!handle) { toast('Enter a handle'); return }
+  toast('Registering…')
+  const r = await jpost('/api/register', { handle: handle, bio: bio })
+  toast(r.ok ? 'Registered! Waiting for block…' : ('Error: ' + r.output))
+  setTimeout(loadAll, 12000)
+}
+
+loadAll()
+setInterval(loadAll, 15000)
+</script>
+</body>
+</html>

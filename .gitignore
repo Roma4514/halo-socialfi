@@ -1,0 +1,11 @@
+# Node
+api/node_modules/
+api/server.log
+*.log
+
+# Built binaries
+go-plugin
+halocli-bin
+
+# OS
+.DS_Store

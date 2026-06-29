@@ -1,0 +1,78 @@
+syntax = "proto3";
+package types;
+option go_package = "github.com/canopy-network/go-plugin/contract";
+
+import "google/protobuf/any.proto";
+
+// Transaction MUST MATCH lib.Transaction EXACTLY for signing
+message Transaction {
+  string message_type = 1; // @gotags: json:"messageType"
+  google.protobuf.Any msg = 2;
+  Signature signature = 3;
+  uint64 created_height = 4; // @gotags: json:"createdHeight"
+  uint64 time = 5;
+  uint64 fee = 6;
+  string memo = 7;
+  uint64 network_id = 8; // @gotags: json:"networkID"
+  uint64 chain_id = 9; // @gotags: json:"chainID"
+}
+
+// ----- built-in send (kept as-is) -----
+message MessageSend {
+  bytes from_address = 1; // @gotags: json:"fromAddress"
+  bytes to_address = 2; // @gotags: json:"toAddress"
+  uint64 amount = 3;
+}
+
+message FeeParams {
+  uint64 send_fee = 1; // @gotags: json:"sendFee"
+}
+
+message Signature {
+  bytes public_key = 1; // @gotags: json:"publicKey"
+  bytes signature = 2;
+}
+
+// ===== HALO custom transaction messages =====
+
+// register a social profile for an address
+message MessageRegisterProfile {
+  bytes address = 1; // @gotags: json:"address"
+  string handle = 2;
+  string bio = 3;
+}
+
+// lock tokens to "back" (support) another profile
+message MessageBack {
+  bytes from_address = 1; // @gotags: json:"fromAddress"
+  bytes to_address = 2; // @gotags: json:"toAddress"
+  uint64 amount = 3;
+}
+
+// withdraw a previous backing and get tokens back
+message MessageUnback {
+  bytes from_address = 1; // @gotags: json:"fromAddress"
+  uint64 backing_id = 2; // @gotags: json:"backingId"
+}
+
+// ===== HALO state records =====
+
+message Profile {
+  bytes address = 1; // @gotags: json:"address"
+  string handle = 2;
+  string bio = 3;
+  uint64 created_height = 4; // @gotags: json:"createdHeight"
+  uint64 total_backing = 5; // @gotags: json:"totalBacking"
+}
+
+message Backing {
+  uint64 id = 1;
+  bytes backer = 2;
+  bytes target = 3;
+  uint64 amount = 4;
+  uint64 start_height = 5; // @gotags: json:"startHeight"
+}
+
+message BackingCounter {
+  uint64 count = 1;
+}
